@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>檢索策略實作</title>
+<style>
+:root{--ink:#1E3A5F;--ink-light:#3E5A80;--paper:#FFF;--soft:#F7F8FA;--line:#E2E5EA;--text:#1A1F27;--text-soft:#5B6472;--gold:#B8862E;--gold-soft:#FBF3E4;--danger:#B3261E;--danger-soft:#FBEAEA;--radius:10px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--text);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7}
+h1,h2,h3{font-family:"Noto Serif TC",Georgia,serif;font-weight:600;margin:0}
+a{color:var(--ink)}
+input,textarea,select{font-family:inherit;font-size:15px;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+input[type=text],input[type=url],textarea{width:100%}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header.top{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:10}
+.top-in{max-width:960px;margin:auto;padding:12px 20px;display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.brand{font-family:"Noto Serif TC",Georgia,serif;font-weight:600;color:var(--ink)}
+.date{font-size:13px;color:var(--gold);font-weight:700;letter-spacing:1px}
+main{max-width:960px;margin:auto;padding:32px 20px 64px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.35;color:var(--ink)}
+section{margin:36px 0;scroll-margin-top:80px}
+section>h2{font-size:20px;color:var(--ink);padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:16px}
+h3.sub{font-size:16px;margin:28px 0 10px}
+.hint{font-size:14px;color:var(--text-soft)}
+.en{display:block;font-size:13px;color:var(--text-soft);overflow-wrap:anywhere}
+.callout{background:var(--gold-soft);border-left:4px solid var(--gold);border-radius:var(--radius);padding:14px 16px;margin:14px 0;font-size:15px}
+.callout.muted{background:var(--soft);border-left-color:var(--ink-light)}
+.callout.danger{background:var(--danger-soft);border-left-color:var(--danger)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.btn{font-family:inherit;font-size:14px;font-weight:600;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:8px 15px;cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--ink)}.btn.on{background:var(--ink);border-color:var(--ink);color:#fff}.btn:disabled{opacity:.5;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+.grid.wide{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.card{border:1px solid var(--line);border-top:4px solid var(--accent,var(--ink));border-radius:var(--radius);padding:15px;min-width:0}
+.card h3{font-size:16px;margin:3px 0}.card p{font-size:14px;margin:7px 0 0}
+.tag{font-size:12px;font-weight:700;color:var(--accent,var(--ink))}
+.verify{display:inline-block;font-size:11px;font-weight:700;color:var(--danger);background:var(--danger-soft);border-radius:4px;padding:0 5px;margin-left:5px;white-space:nowrap}
+.tree{display:grid;gap:7px;text-align:center;margin-bottom:18px}
+.node{border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--soft)}
+.node.core{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--soft)}
+td input{min-width:110px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;overflow-wrap:anywhere}
+.chip.on{border-color:var(--accent);background:var(--soft)}
+.query{border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:var(--radius);background:var(--soft);padding:16px;margin-top:16px}
+.query pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Consolas,"Microsoft JhengHei",monospace;font-size:14px;margin:12px 0 8px}
+.venn{display:block;width:100%;max-width:420px;height:auto;margin:auto}
+.steps{padding-left:20px;margin:8px 0}.steps li{margin-bottom:6px}
+details summary{cursor:pointer;font-weight:600;color:var(--ink);font-size:14px}
+code{font-family:Consolas,"Microsoft JhengHei",monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 5px;overflow-wrap:anywhere}
+.field{margin-bottom:12px}.field label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+footer{border-top:1px solid var(--line);background:var(--soft);padding:22px 20px;text-align:center;font-size:13px;color:var(--text-soft)}
+@media print{header.top,.noprint{display:none!important}}
+</style>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+</head>
+<body>
+<div id="root"><p style="padding:40px;text-align:center">載入中…若長時間停在此畫面，請確認網路連線後重新整理。</p></div>
+
+<script type="application/json" id="workshop-data">{"paper": {"title": "Scientized territoriality over the ocean: Data production, resource distribution, and the political ecology of the high seas fishery", "titleZh": "海洋上的科學化領域性：公海漁業的資料生產、資源分配與政治生態", "url": "https://scholars.lib.ntu.edu.tw/entities/publication/90c9302c-cdcf-4be3-905b-9131588e9966", "citation": "Ho, C.-Y., Lin, Y.-C., & Hung, P.-Y. (2025). Scientized territoriality over the ocean: Data production, resource distribution, and the political ecology of the high seas fishery. Environment and Planning C: Politics and Space. https://doi.org/10.1177/23996544251383355", "summary": "本文用「科學化領域性」的角度重新理解公海治理，以北太平洋漁業委員會（NPFC）與秋刀魚管理為案例，透過田野調查、檔案分析與訪談，檢視日本、臺灣與中國如何運用科學上的不確定性來維護國家利益並促成國際合作。作者認為國家權力是嵌套在區域漁業管理組織的制度中，藉由漁業科學家與資料生產取得施展與協商影響力的正當管道。", "authorKeywords": ["East Asia", "fisheries science", "geopolitics", "jurisdiction", "ocean", "SDGs"], "question": "在生態高度不確定的公海漁業中，科學知識與資料生產如何成為國家施展與協商權力、分配資源的途徑？"}, "concepts": [{"id": "A", "name": "公海漁業治理", "en": "High seas fisheries governance", "role": "研究場域", "core": true, "summary": "公海上的漁業與管理制度，包括區域漁業管理組織。", "broader": "海洋治理 · Ocean governance", "narrower": [["公海漁業", "High seas fisheries"], ["區域漁業管理組織", "Regional fisheries management organizations"], ["遠洋漁業", "Distant-water fisheries"]], "terms": [{"tw": ["公海"], "en": ["high seas", "high sea"], "wild": ["high sea*"], "rel": "核心", "default": true, "verify": ""}, {"tw": ["公海漁業"], "en": ["high seas fishery", "high seas fisheries", "high seas fishing"], "wild": ["high sea* fish*"], "rel": "NT", "default": true, "verify": ""}, {"tw": ["區域漁業管理組織", "區域性漁業管理組織"], "en": ["regional fisheries management organization", "regional fisheries management organisation", "RFMO", "RFMOs"], "wild": ["region* fisher* manag* organi*", "RFMO", "RFMOs"], "rel": "NT", "default": true, "verify": "請確認中文以「區域漁業管理組織」或「區域性漁業管理組織」何者常見"}, {"tw": ["海洋治理"], "en": ["ocean governance", "marine governance"], "wild": ["ocean* govern*", "marine govern*"], "rel": "BT", "default": true, "verify": ""}, {"tw": ["漁業管理", "漁業治理"], "en": ["fisheries management", "fishery management", "fisheries governance"], "wild": ["fisher* manag*", "fisher* govern*"], "rel": "BT", "default": true, "verify": ""}, {"tw": ["國家管轄範圍以外區域", "國家管轄外海域"], "en": ["areas beyond national jurisdiction", "ABNJ"], "wild": ["area* beyond national jurisdiction", "ABNJ"], "rel": "RT", "default": true, "verify": "中文譯法有多種（以外、外、區域、海域），請查證通行寫法"}, {"tw": ["遠洋漁業"], "en": ["distant water fishing", "distant-water fisheries"], "wild": ["distant water fish*", "distant-water fish*"], "rel": "RT", "default": false, "verify": "遠洋漁業可能在他國專屬經濟海域作業，不等於公海漁業"}, {"tw": ["海洋"], "en": ["ocean", "oceans"], "wild": ["ocean*"], "rel": "BT", "default": false, "verify": ""}]}, {"id": "B", "name": "科學知識與資料生產", "en": "Scientific knowledge and data production", "role": "分析焦點", "core": true, "summary": "漁業科學、資源評估、科學不確定性與資料如何被生產和使用。", "broader": "科學與政策 · Science and policy", "narrower": [["資源評估", "Stock assessment"], ["科學不確定性", "Scientific uncertainty"], ["科學政策介面", "Science-policy interface"]], "terms": [{"tw": ["漁業科學"], "en": ["fisheries science", "fishery science", "fisheries scientists"], "wild": ["fisher* scien*"], "rel": "核心", "default": true, "verify": ""}, {"tw": ["科學知識"], "en": ["scientific knowledge"], "wild": ["scien* knowledge"], "rel": "核心", "default": true, "verify": ""}, {"tw": ["資料生產", "資料蒐集"], "en": ["data production", "data collection"], "wild": ["data produc*", "data collect*"], "rel": "核心", "default": true, "verify": "「資料生產」在中文文獻是否通行需查證；data collection 偏向實務蒐集，容易帶入技術性研究"}, {"tw": ["資源評估", "系群評估"], "en": ["stock assessment", "stock assessments"], "wild": ["stock* assess*"], "rel": "NT", "default": true, "verify": "stock assessment 的中文有「資源評估」「系群評估」「資源量評估」等，請查證"}, {"tw": ["科學不確定性"], "en": ["scientific uncertainty", "ecological uncertainty"], "wild": ["scien* uncertain*", "ecolog* uncertain*"], "rel": "RT", "default": true, "verify": ""}, {"tw": ["科學政策介面"], "en": ["science-policy interface", "science and policy"], "wild": ["science-policy interface*", "science and policy"], "rel": "RT", "default": true, "verify": "science-policy interface 的中文譯名不固定"}, {"tw": ["知識共同生產", "共同生產"], "en": ["co-production of knowledge", "knowledge co-production"], "wild": ["co-produc*", "coproduc*"], "rel": "RT", "default": false, "verify": "co-production 也用於公共服務領域；中文另有「共構」「協同生產」等譯法"}, {"tw": ["科技與社會研究"], "en": ["science and technology studies", "STS"], "wild": ["science and technology studies"], "rel": "BT", "default": false, "verify": "中文系所與領域名稱有多種寫法（科技與社會、科技研究）"}, {"tw": ["科學"], "en": ["science", "scientific"], "wild": ["scien*"], "rel": "BT", "default": false, "verify": ""}]}, {"id": "C", "name": "領域性、管轄權與政治生態", "en": "Territoriality, jurisdiction and political ecology", "role": "理論視角", "core": true, "summary": "國家如何在公海上延伸權力、主張管轄、分配資源。", "broader": "政治地理學 · Political geography", "narrower": [["海洋領域化", "Ocean territorialization"], ["海洋圈地", "Ocean enclosure"], ["漁獲配額分配", "Quota allocation"]], "terms": [{"tw": ["領域性", "領域化"], "en": ["territoriality", "territorialization", "territorialisation"], "wild": ["territorial*"], "rel": "核心", "default": true, "verify": "territoriality 另譯「屬地性」「地域性」；territorial* 也會找到領海（territorial sea）的法律文獻"}, {"tw": ["政治生態學", "政治生態"], "en": ["political ecology"], "wild": ["politic* ecolog*"], "rel": "核心", "default": true, "verify": "中文「政治生態」常指政壇情勢，和學術上的政治生態學不同"}, {"tw": ["管轄權"], "en": ["jurisdiction", "jurisdictions"], "wild": ["jurisdiction*"], "rel": "RT", "default": true, "verify": ""}, {"tw": ["主權", "國家權力"], "en": ["sovereignty", "state power", "state authority"], "wild": ["sovereign*", "state power*", "state authorit*"], "rel": "RT", "default": true, "verify": ""}, {"tw": ["地緣政治"], "en": ["geopolitics", "geopolitical"], "wild": ["geopolitic*"], "rel": "RT", "default": true, "verify": ""}, {"tw": ["資源分配", "漁獲配額"], "en": ["resource distribution", "resource allocation", "quota allocation"], "wild": ["resource* distribut*", "resource* alloc*", "quota* alloc*"], "rel": "RT", "default": true, "verify": "漁業管理中的配額、可捕量用語需查證"}, {"tw": ["海洋領域化"], "en": ["ocean territorialization", "ocean territorialisation"], "wild": ["ocean* territorial*"], "rel": "NT", "default": true, "verify": "中文譯名少見"}, {"tw": ["科學化領域性"], "en": ["scientized territoriality"], "wild": ["scienti* territorial*"], "rel": "NT", "default": false, "verify": "偏向本文用語，中文為參考翻譯，其他研究未必使用"}, {"tw": ["海洋圈地", "海洋掠奪"], "en": ["ocean enclosure", "ocean grabbing"], "wild": ["ocean* enclos*", "ocean grab*"], "rel": "RT", "default": false, "verify": "enclosure 與 grabbing 意義不完全相同；中文譯名需查證"}]}, {"id": "D", "name": "北太平洋秋刀魚與東亞", "en": "Pacific saury and East Asia", "role": "案例（可選）", "core": false, "summary": "秋刀魚、北太平洋漁業委員會，以及日本、臺灣、中國等漁業國。", "broader": "北太平洋漁業 · North Pacific fisheries", "narrower": [["秋刀魚", "Pacific saury (Cololabis saira)"], ["北太平洋漁業委員會", "North Pacific Fisheries Commission"]], "terms": [{"tw": ["秋刀魚"], "en": ["Pacific saury", "Cololabis saira"], "wild": ["Pacific saury", "Cololabis saira"], "rel": "核心", "default": true, "verify": ""}, {"tw": ["北太平洋漁業委員會"], "en": ["North Pacific Fisheries Commission", "NPFC"], "wild": ["North Pacific Fisher* Commission", "NPFC"], "rel": "核心", "default": true, "verify": "請向漁業署或 NPFC 資料確認中文名稱；縮寫 NPFC 可能撞到其他意義"}, {"tw": ["北太平洋"], "en": ["North Pacific"], "wild": ["North Pacific"], "rel": "BT", "default": false, "verify": ""}, {"tw": ["東亞"], "en": ["East Asia", "East Asian"], "wild": ["East Asia*"], "rel": "RT", "default": false, "verify": ""}, {"tw": ["日本"], "en": ["Japan", "Japanese"], "wild": ["Japan*"], "rel": "RT", "default": false, "verify": ""}, {"tw": ["臺灣", "台灣"], "en": ["Taiwan", "Taiwanese"], "wild": ["Taiwan*"], "rel": "RT", "default": false, "verify": ""}, {"tw": ["中國"], "en": ["China", "Chinese"], "wild": ["China", "Chinese"], "rel": "RT", "default": false, "verify": ""}]}], "conceptNote": "A（公海漁業治理）、B（科學知識與資料生產）、C（領域性與政治生態）是起始檢索的核心。D（秋刀魚、NPFC 與東亞）是案例條件，想找同一漁業或同一組織的研究時才加入；研究方法（田野、檔案、訪談）不列為檢索條件。", "termNote": "territorial* 會帶出領海（territorial sea、territorial waters）的法律研究，和本文討論的「領域性」不同。中文「政治生態」常指政壇情勢，查學術文獻建議用「政治生態學」。scientized territoriality 是本文的分析概念，單用它查詢結果可能很少。", "strategies": [{"id": "explore", "label": "廣泛探索", "concepts": ["A", "C"], "note": "了解公海治理中的權力、管轄與資源分配研究全貌；會混入大量海洋法文獻。", "recommended": false}, {"id": "start", "label": "建議起點", "concepts": ["A", "B", "C"], "note": "聚焦科學知識在公海漁業治理與國家權力之間扮演的角色。", "recommended": true}, {"id": "specific", "label": "限定秋刀魚與 NPFC", "concepts": ["B", "D"], "terms": {"D": [0, 1]}, "note": "找以秋刀魚或北太平洋漁業委員會為對象的科學與管理研究；其中會包含資源與生物學研究。", "recommended": false}, {"id": "focused", "label": "聚焦領域性與政治生態", "concepts": ["A", "B", "C"], "terms": {"C": [0, 1, 6, 7]}, "note": "只保留領域性與政治生態相關詞，尋找理論取向相近的研究；筆數可能很少。", "recommended": false}], "databases": [{"id": "airiti", "tip": "先用「公海」「區域漁業管理組織」或「秋刀魚」查中文期刊與學位論文，再加「科學」或「治理」。"}, {"id": "ndltd", "tip": "漁業、海洋法政、地理、政治等系所的學位論文可能有相近題目，可追查參考文獻。"}, {"id": "wos", "tip": "用 Topic 欄位查詢；地理、國際關係與漁業科學的文獻都可能出現，可用領域分類篩選。"}, {"id": "scopus", "tip": "限定 TITLE-ABS-KEY；從本文紀錄追蹤參考文獻與被引用文獻。"}, {"id": "jstor", "tip": "查政治地理、政治生態學與國際關係的理論文獻，檢索詞不要放太多。"}, {"id": "cab", "tip": "補充漁業資源與自然資源管理角度的文獻，可搭配秋刀魚學名 Cololabis saira。"}, {"id": "doaj", "tip": "查開放取用的海洋政策與漁業管理期刊文章。"}, {"id": "openalex", "tip": "以本文 DOI 找紀錄，查看參考文獻與相關著作。"}, {"id": "googlescholar", "tip": "查詢字串長度有限，只放少數核心詞，例如 \"high seas\" \"fisheries science\" territoriality。"}], "vocabularies": ["naer", "agrovoc", "cabthes", "unesco"], "scenarios": [{"title": "情境 1｜結果太少", "ask": "同時要求公海、漁業科學與領域性時幾乎沒有結果，怎麼調整？", "tip": "依序試，每次只改一項：① 保留原詞，在 C 加勾 ocean enclosure、ocean grabbing；② 保留原詞，在 A 加勾 ocean；③ 拿掉整組 B，只查 A AND C。"}, {"title": "情境 2｜結果太多", "ask": "結果大多是一般漁業管理或海洋法研究，怎麼聚焦？", "tip": "依序試：① 取消勾選 fisheries management、ocean governance；② 在 C 取消 jurisdiction、sovereignty，保留 territoriality、political ecology；③ 啟用 D，加上秋刀魚或 NPFC。用 NOT 排除 territorial sea 時要留意可能誤刪相關研究。"}, {"title": "情境 3｜只有一篇高度相關", "ask": "如何從這篇案例文章繼續找下去？", "tip": "用作者關鍵詞（fisheries science、geopolitics、jurisdiction）補詞；往回查參考文獻。本文 2025 年才公開，被引用可能還很少，向後追參考文獻、查作者的其他著作會比較有收穫。"}], "meta": {"date": "2026-12-08", "expires": "2026-12-11", "source": "teacher"}}</script>
+
+<script type="text/plain" id="prompt-template">你是熟悉學術文獻檢索的圖書館員。請依下列論文／文章資料，分析主題與關鍵字並建立檢索策略，輸出一份 JSON。
+
+【輸入資料】
+題名：{{TITLE}}
+書目網址：{{URL}}
+摘要（可空白）：{{ABSTRACT}}
+作者關鍵字（可空白）：{{KEYWORDS}}
+
+【取得資料的規則】
+1. 先嘗試開啟書目網址，讀取題名、作者、年份、來源、摘要、作者關鍵字。
+2. 如果你無法開啟網址、讀到的內容與題名不符，而且上面也沒有提供摘要，請「停下來」，只回覆請使用者貼上摘要與作者關鍵字，不要憑題名猜測，也不要輸出 JSON。
+3. 讀不到的書目欄位留空字串，不可編造。
+
+【分析規則】
+- 依研究內容拆成 2 到 5 個概念組（代號依序為 A、B、C、D、E），不要為了湊數增減。core 為 true 代表起始檢索的核心概念。
+- 每個概念 6 到 12 個檢索詞。每個詞給 tw（臺灣繁體中文，陣列）、en（英文完整詞形，陣列，不含 *）、wild（英文萬用字元寫法，陣列）。不要提供簡體中文。
+- wild 用 * 涵蓋單複數與字根變化，例如 crop、crops → crop*；classification → classif*。詞組內也可使用，例如 criminal liability → criminal* liab*。引號由網頁自動加上，不要寫在資料裡。
+- * 前至少保留 4 個字母（詞組中的短單字除外，且不得少於 3 個）。縮寫、專有名詞、學名，以及截詞後會帶入大量無關詞的字（例如 corn*、rice*），保留完整詞形。
+- 不規則單複數視情況處理：共同字根夠長就用 *（phenomenon、phenomena → phenomen*），否則在 wild 分別列出（leaf、leaves）。
+- rel 只能是：核心、BT（廣義）、NT（狹義）、SY（同義）、RT（相關）。
+- default 為 true 代表預設勾選。容易帶來大量雜訊的詞設為 false。
+- 不確定的譯名、非通行詞彙、可能有兩種以上用法的詞，在 verify 寫明「待查證的理由」；有把握才留空字串。寧可多標。
+- strategies 給 4 個，由廣到窄：廣泛探索、建議起點（高檢全率）、限定特定對象、聚焦特定面向。名稱依本題目改寫。concepts 列出啟用的概念代號；terms 可省略，若要限定某概念只用部分詞，以 {"A":[0,2]} 指定詞的索引（從 0 起算）。recommended 只有一個為 true。
+- databases 依學科挑 6 到 12 個，只能使用下列 id：airiti, ndltd, tpl, wos, scopus, googlescholar, openalex, doaj, jstor, pubmed, cab, agricola, ieee, acm, compendex, arxiv, eric, psycinfo, econlit, sciencedirect。tip 寫這個題目在該資料庫的查法。
+- vocabularies 挑適合本學科的索引典或詞彙工具，只能使用下列 id：naer, agrovoc, cabthes, nalt, mesh, acmccs, eric, unesco。
+- scenarios 給 3 個情境：結果太少、結果太多、只有一篇高度相關。內容要具體指出本題目的詞。
+- 檢索邏輯必須正確：「放寬」只能是保留原詞再增加 OR 詞，或拿掉一整組 AND 條件；把某概念換成較少的詞是「縮小」，不可寫成放寬。「結果太少」的建議要依序列出，每一步只改一項。
+- 避免每個概念都只用長詞組；起始檢索的每組核心概念至少要有一個較寬的詞。研究方法類概念不要列入建議起點的必要條件，除非題目本身就是方法研究。
+- 摘要請用自己的話改寫成 2 到 3 句繁體中文，不要照抄原文。titleZh 是你的參考翻譯。
+- 一律使用臺灣繁體中文用語。
+
+【輸出格式】
+只輸出一個 JSON 程式碼區塊，不要其他文字。結構如下：
+{
+ "paper": {"title":"原題名","titleZh":"中文參考譯名（原題名是中文時填英文譯名）","url":"書目網址","citation":"APA 7 格式，缺的欄位省略","summary":"改寫摘要","authorKeywords":["..."],"question":"一句話的研究問題"},
+ "concepts": [
+  {"id":"A","name":"中文概念名","en":"English","role":"研究對象／方法／情境等","core":true,"summary":"一句說明","broader":"上位概念 · Broader term",
+   "narrower":[["下位詞中文","Narrower term"]],
+   "terms":[{"tw":["詞"],"en":["term","terms"],"wild":["term*"],"rel":"核心","default":true,"verify":""}]}
+ ],
+ "conceptNote":"哪些是核心、哪些是可選限縮條件，以及理由",
+ "termNote":"本題目最容易混淆的詞彙提醒",
+ "strategies":[{"id":"explore","label":"廣泛探索","concepts":["A","B"],"note":"適用時機與風險","recommended":false}],
+ "databases":[{"id":"airiti","tip":"本題目的查法"}],
+ "vocabularies":["naer"],
+ "scenarios":[{"title":"情境 1｜結果太少","ask":"問題","tip":"建議方向"}]
+}</script>
+
+<script type="text/babel" data-presets="react">
+const { useState } = React;
+
+const DB = {
+  airiti:["臺灣・期刊與學位論文","華藝線上圖書館","https://www.airitilibrary.com/","tw"],
+  ndltd:["臺灣・學位論文","臺灣博碩士論文知識加值系統","https://ndltd.ncl.edu.tw/","tw"],
+  tpl:["臺灣・期刊索引","臺灣期刊論文索引系統","https://tpl.ncl.edu.tw/","tw"],
+  wos:["國際・引文索引","Web of Science","https://www.webofscience.com/","intl"],
+  scopus:["國際・引文索引","Scopus","https://www.scopus.com/","intl"],
+  googlescholar:["國際・學術搜尋","Google Scholar","https://scholar.google.com/","intl"],
+  openalex:["國際・開放索引","OpenAlex","https://openalex.org/","intl"],
+  doaj:["國際・開放取用期刊","DOAJ","https://doaj.org/","intl"],
+  jstor:["國際・人文社會","JSTOR","https://www.jstor.org/","intl"],
+  pubmed:["國際・生醫","PubMed","https://pubmed.ncbi.nlm.nih.gov/","intl"],
+  cab:["國際・農業","CAB Abstracts","https://www.cabidigitallibrary.org/product/ca","intl"],
+  agricola:["國際・農業","AGRICOLA","https://www.nal.usda.gov/agricola","intl"],
+  ieee:["國際・電機資訊","IEEE Xplore","https://ieeexplore.ieee.org/","intl"],
+  acm:["國際・資訊科學","ACM Digital Library","https://dl.acm.org/","intl"],
+  compendex:["國際・工程","Engineering Village（Compendex）","https://www.engineeringvillage.com/","intl"],
+  arxiv:["國際・預印本","arXiv","https://arxiv.org/","intl"],
+  eric:["國際・教育","ERIC","https://eric.ed.gov/","intl"],
+  psycinfo:["國際・心理","APA PsycInfo","https://www.apa.org/pubs/databases/psycinfo","intl"],
+  econlit:["國際・經濟","EconLit","https://www.aeaweb.org/econlit/","intl"],
+  sciencedirect:["國際・全文平台","ScienceDirect","https://www.sciencedirect.com/","intl"]
+};
+const VOCAB = {
+  naer:["國家教育研究院 樂詞網","https://terms.naer.edu.tw/"],
+  agrovoc:["FAO AGROVOC","https://agrovoc.fao.org/"],
+  cabthes:["CAB Thesaurus","https://www.cabidigitallibrary.org/cabthesaurus"],
+  nalt:["USDA NAL Thesaurus","https://agclass.nal.usda.gov/"],
+  mesh:["MeSH","https://meshb.nlm.nih.gov/"],
+  acmccs:["ACM Computing Classification System","https://dl.acm.org/ccs"],
+  eric:["ERIC Thesaurus","https://eric.ed.gov/"],
+  unesco:["UNESCO Thesaurus","https://vocabularies.unesco.org/"]
+};
+const COLORS = ["#246b9d","#9a6b2d","#257a59","#76579d","#a2465a"];
+const LOG_COLS = ["資料庫／日期","檢索式／欄位","命中筆數","相關性觀察與調整"];
+
+/* ---------- 資料讀取與檢查 ---------- */
+const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(String).filter(Boolean);
+const str = (v) => (v == null ? "" : String(v));
+const safeUrl = (u) => (/^https?:\/\//i.test(str(u)) ? str(u) : "");
+
+function normalize(raw) {
+  if (!raw || typeof raw !== "object") throw new Error("找不到資料內容。");
+  const p = raw.paper || {};
+  if (!p.title) throw new Error("缺少 paper.title（題名）。");
+  const cs = Array.isArray(raw.concepts) ? raw.concepts : [];
+  if (cs.length < 2 || cs.length > 5) throw new Error("concepts 必須是 2 到 5 組，目前是 " + cs.length + " 組。");
+  const concepts = cs.map((c, i) => {
+    const id = "ABCDE"[i];
+    const terms = (Array.isArray(c.terms) ? c.terms : []).map((t) => ({
+      tw: arr(t.tw), en: arr(t.en), wild: arr(t.wild).length ? arr(t.wild) : arr(t.en), rel: str(t.rel) || "RT", def: t.default !== false, verify: str(t.verify)
+    })).filter((t) => t.tw.length || t.en.length);
+    if (!terms.length) throw new Error("概念 " + id + " 沒有任何檢索詞。");
+    return { id, color: COLORS[i], name: str(c.name) || id, en: str(c.en), role: str(c.role), core: c.core !== false,
+      summary: str(c.summary), broader: str(c.broader), narrower: (Array.isArray(c.narrower) ? c.narrower : []).map(arr), terms };
+  });
+  const ids = concepts.map((c) => c.id);
+  let strategies = (Array.isArray(raw.strategies) ? raw.strategies : []).map((s, i) => ({
+    id: str(s.id) || "s" + i, label: str(s.label) || "策略 " + (i + 1), note: str(s.note), recommended: !!s.recommended,
+    concepts: arr(s.concepts).filter((x) => ids.includes(x)), terms: s.terms && typeof s.terms === "object" ? s.terms : {}
+  })).filter((s) => s.concepts.length);
+  if (!strategies.length) strategies = [{ id: "all", label: "全部概念", note: "", recommended: true, concepts: ids, terms: {} }];
+  return {
+    meta: Object.assign({ date: "", expires: "", source: "student" }, raw.meta),
+    paper: { title: str(p.title), titleZh: str(p.titleZh), url: safeUrl(p.url), citation: str(p.citation), summary: str(p.summary), authorKeywords: arr(p.authorKeywords), question: str(p.question) },
+    concepts, strategies, conceptNote: str(raw.conceptNote), termNote: str(raw.termNote),
+    databases: (Array.isArray(raw.databases) ? raw.databases : []).filter((d) => DB[d.id]),
+    vocabularies: arr(raw.vocabularies).filter((v) => VOCAB[v]),
+    scenarios: (Array.isArray(raw.scenarios) ? raw.scenarios : []).map((s) => ({ title: str(s.title), ask: str(s.ask), tip: str(s.tip) }))
+  };
+}
+function parseJson(text) {
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a < 0 || b <= a) throw new Error("貼上的內容裡找不到 JSON。請貼上 AI 回覆的整個程式碼區塊。");
+  try { return JSON.parse(text.slice(a, b + 1)); }
+  catch (e) { throw new Error("JSON 格式有誤（" + e.message + "）。請要求 AI「重新輸出完整且格式正確的 JSON」。"); }
+}
+
+/* ---------- 檢索式 ---------- */
+const LANGS = [["tw","繁體中文"],["en","英文"],["both","繁體中文＋英文"]];
+function variants(t, lang, stem) {
+  const en = stem ? t.wild : t.en;
+  if (lang === "tw") return t.tw;
+  if (lang === "en") return en;
+  return [...t.tw, ...en];
+}
+const quote = (w) => (/\s/.test(w) ? '"' + w.replace(/"/g, "") + '"' : w);
+function makePick(data, s) {
+  const enabled = {}, chosen = {};
+  data.concepts.forEach((c) => {
+    enabled[c.id] = s.concepts.includes(c.id);
+    const only = s.terms[c.id];
+    chosen[c.id] = Array.isArray(only) ? only.filter((i) => i >= 0 && i < c.terms.length) : c.terms.map((t, i) => (t.def ? i : -1)).filter((i) => i >= 0);
+  });
+  return { id: s.id, enabled, chosen };
+}
+function buildQuery(data, pick, lang, stem) {
+  const groups = [], empty = [], map = {};
+  data.concepts.forEach((c) => {
+    if (!pick.enabled[c.id]) return;
+    const seen = new Set();
+    const words = [...pick.chosen[c.id]].sort((x, y) => x - y).flatMap((i) => variants(c.terms[i], lang, stem))
+      .filter((w) => { const k = w.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+      /* 已有萬用字元寫法時，移除同字的完整寫法 */
+      .filter((w, i, all) => w.includes("*") || !all.some((x) => x.includes("*") && x.replace(/\*/g, "").toLowerCase() === w.toLowerCase()));
+    if (!words.length) empty.push(c.id); else map[c.id] = words, groups.push("(" + words.map(quote).join(" OR ") + ")");
+  });
+  return { query: empty.length ? "" : groups.join("\nAND\n"), empty, count: groups.length, map };
+}
+
+/* ---------- 下載與複製 ---------- */
+function download(name, text, type, noBom) {
+  const url = URL.createObjectURL(new Blob([(noBom ? "" : "﻿") + text], { type: type + ";charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return "已複製"; }
+  catch (e) { return "無法自動複製，請選取文字後按 Ctrl+C"; }
+}
+const csvCell = (v) => '"' + String(v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
+
+const Ext = ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" style={{overflowWrap:"anywhere"}}>{children} ↗</a>;
+const Flag = ({ t }) => (t.verify ? <span className="verify" title={t.verify}>待查證</span> : null);
+
+function Venn({ concepts }) {
+  const cs = concepts.slice(0, 3), pos = cs.length === 2 ? [[155,125],[255,125]] : [[149,101],[261,101],[205,170]];
+  const lab = cs.length === 2 ? [[120,125],[290,125]] : [[120,80],[290,80],[205,218]];
+  return (
+    <svg className="venn" viewBox="0 0 410 265" role="img" aria-label={cs.map((c) => c.name).join("、") + "的交集示意圖"}>
+      {cs.map((c, i) => <circle key={c.id} cx={pos[i][0]} cy={pos[i][1]} r="83" fill={c.color} fillOpacity=".16" stroke={c.color} />)}
+      <g textAnchor="middle" fontSize="13" fontWeight="700" fill="#1A1F27">
+        {cs.map((c, i) => <text key={c.id} x={lab[i][0]} y={lab[i][1]}>{c.id} {c.name.slice(0, 8)}</text>)}
+        <text x="205" y={cs.length === 2 ? 130 : 130} fontSize="12">交集</text>
+      </g>
+    </svg>
+  );
+}
+
+/* ---------- 檢索語法說明 ---------- */
+const SYNTAX = [
+  ['詞組用引號', '"heart attack"', '兩個字依序相鄰出現，避免只找到分散在不同地方的 heart 與 attack。'],
+  ['引號＋萬用字元', '"criminal* liab*"', '可找出 criminally liable、criminal liability 等詞。'],
+  ['單複數', 'crop*', 'crop、crops；也會找到 cropping、cropland，要看是否需要。'],
+  ['字根變化', 'classif*', 'classify、classifies、classification、classifier。'],
+  ['不規則變化：共同字根夠長', 'phenomen*　criteri*　anomal*', 'phenomenon／phenomena；criterion／criteria；anomaly／anomalies／anomalous。'],
+  ['不規則變化：共同字根太短', 'leaf OR leaves　mouse OR mice', '截短成 lea*、m* 會帶入大量無關詞，改用 OR 並列。']
+];
+const SYNTAX_DB = [
+  ["Web of Science", "支援 *，引號詞組內也可用；題名／主題檢索時 * 前至少 3 個字元。", "https://webofscience.help.clarivate.com/en-us/Content/search-rules.htm"],
+  ["Scopus", "雙引號是寬鬆詞組，可搭配 *；大括號 { } 是精確詞組，需要萬用字元時用雙引號。", "https://dev.elsevier.com/sc_search_tips.html"],
+  ["IEEE Xplore", "引號內可用 *；* 前至少 3 個字元，且每次查詢的萬用字元數量有上限。", "https://ieeexplore.ieee.org/Xplorehelp/searching-ieee-xplore/search-tips"],
+  ["PubMed", "引號詞組內可用 *；* 前至少 4 個字元。使用截詞後不會自動對應 MeSH 詞彙。", "https://www.nlm.nih.gov/pubs/techbull/mj24/mj24_pubmed_wildcard.html"]
+];
+function SyntaxGuide() {
+  return (
+    <div>
+      <div className="scroll"><table>
+        <thead><tr><th>用法</th><th>寫法</th><th>效果與注意</th></tr></thead>
+        <tbody>{SYNTAX.map((r) => <tr key={r[0]}><td>{r[0]}</td><td><code>{r[1]}</code></td><td>{r[2]}</td></tr>)}</tbody>
+      </table></div>
+      <h3 className="sub">建議使用方式</h3>
+      <ol className="steps">
+        <li>固定詞組先加引號，例如 <code>"computer vision"</code>。</li>
+        <li>規則的單複數與字根變化用 <code>*</code>；字根建議保留至少 4 個字母。</li>
+        <li>截詞前想一想會多抓到什麼：<code>corn*</code> 也會找到 cornea、corner。</li>
+        <li>不規則單複數視情況處理：能保留夠長的共同字根就用 <code>*</code>，否則用 OR 列出兩種詞形。</li>
+        <li>「完整詞形」和「萬用字元」各查一次，比較筆數與前幾筆是否相關。</li>
+        <li>中文詞不加 <code>*</code>，用 OR 並列同義詞。</li>
+      </ol>
+      <h3 className="sub">各資料庫規則不同</h3>
+      <div className="scroll"><table>
+        <thead><tr><th>資料庫</th><th>引號與萬用字元</th></tr></thead>
+        <tbody>{SYNTAX_DB.map((r) => <tr key={r[0]}><td><Ext href={r[2]}>{r[0]}</Ext></td><td>{r[1]}</td></tr>)}</tbody>
+      </table></div>
+      <p className="hint">規則可能改版，查詢前以各資料庫的說明頁為準；其他資料庫請先小量試查。</p>
+    </div>
+  );
+}
+
+/* ---------- 課前預習 ---------- */
+function Preview({ data }) {
+  const [tab, setTab] = useState("A");
+  const c = data.concepts.find((x) => x.id === tab) || data.concepts[0];
+  const p = data.paper;
+  return (
+    <div>
+      <div className="callout muted">上課前請花約 10 分鐘讀完這一頁。課堂上會直接進入「課堂實作」。</div>
+      <section><h2>案例文章</h2>
+        {p.question && <p><strong>研究問題：</strong>{p.question}</p>}
+        {p.summary && <p>{p.summary}</p>}
+        {p.authorKeywords.length > 0 && <p className="hint">作者關鍵詞：{p.authorKeywords.join("；")}</p>}
+      </section>
+      <section><h2>01｜先拆解題目，不急著搜尋</h2>
+        <div className="grid">{data.concepts.map((x) => (
+          <div className="card" style={{"--accent":x.color}} key={x.id}>
+            <span className="tag">{x.id}・{x.role}・{x.core ? "核心" : "可選限縮"}</span>
+            <h3>{x.name}</h3><span className="en">{x.en}</span><p>{x.summary}</p>
+          </div>))}
+        </div>
+        {data.conceptNote && <div className="callout muted">{data.conceptNote}</div>}
+      </section>
+      <section><h2>02｜從一個詞，發展成一組詞</h2>
+        <p className="hint">BT 上位／廣義詞　NT 下位／狹義詞　SY 同義／近義詞　RT 相關詞</p>
+        <div className="row">{data.concepts.map((x) => <button type="button" key={x.id} className={"btn" + (c.id === x.id ? " on" : "")} aria-pressed={c.id === x.id} onClick={() => setTab(x.id)}>{x.id} {x.name}</button>)}</div>
+        <div className="tree" style={{"--accent":c.color}}>
+          {c.broader && <React.Fragment><div className="node">{c.broader}</div><span aria-hidden="true">↓</span></React.Fragment>}
+          <div className="node core">{c.name} · {c.en}</div>
+          {c.narrower.length > 0 && <React.Fragment><span aria-hidden="true">↓</span>
+            <div className="grid">{c.narrower.map((d, i) => <div className="node" key={i}>{d[0]}<span className="en">{d[1]}</span></div>)}</div></React.Fragment>}
+        </div>
+        <div className="scroll"><table>
+          <thead><tr><th>關係</th><th>繁體中文</th><th>English</th><th>萬用字元寫法</th></tr></thead>
+          <tbody>{c.terms.map((t, i) => <tr key={i}><td>{t.rel}</td><td>{t.tw.join("；")}<Flag t={t} /></td><td>{t.en.join("; ")}</td><td>{t.wild.map(quote).join("; ")}</td></tr>)}</tbody>
+        </table></div>
+        {data.termNote && <div className="callout muted">{data.termNote}</div>}
+      </section>
+      <section><h2>03｜用 OR 擴展，用 AND 聚焦</h2>
+        <p>同一概念內的替代用語使用 OR，不同概念之間使用 AND。</p>
+        <Venn concepts={data.concepts} />
+        <div className="scroll" style={{marginTop:14}}><table>
+          <thead><tr><th>策略（由廣到窄）</th><th>組合</th><th>適用時機與風險</th></tr></thead>
+          <tbody>{data.strategies.map((s) => <tr key={s.id}><td>{s.label}{s.recommended ? "（建議起點）" : ""}</td><td>{s.concepts.join(" AND ")}</td><td>{s.note}</td></tr>)}</tbody>
+        </table></div>
+        <h3 className="sub">引號與萬用字元 *</h3>
+        <SyntaxGuide />
+        <div className="callout muted">檢全率（Recall）是找到的相關文獻占所有相關文獻的比例；檢準率（Precision）是結果中相關文獻的比例。擴展 OR 通常增加候選結果，增加 AND 通常限縮結果，也可能漏掉相關文獻。</div>
+      </section>
+    </div>
+  );
+}
+
+/* ---------- 調整方法與 AI 協助 ---------- */
+function compareGroups(base, cur) {
+  const wider = [], tighter = [];
+  [...new Set([...Object.keys(base), ...Object.keys(cur)])].sort().forEach((id) => {
+    if (!cur[id]) { wider.push("拿掉詞群 " + id); return; }
+    if (!base[id]) { tighter.push("加入詞群 " + id); return; }
+    const low = (a) => a.map((w) => w.toLowerCase());
+    const b = low(base[id]), c = low(cur[id]);
+    const add = c.filter((w) => !b.includes(w)).length, del = b.filter((w) => !c.includes(w)).length;
+    if (add) wider.push(id + " 增加 " + add + " 個 OR 詞");
+    if (del) tighter.push(id + " 減少 " + del + " 個 OR 詞");
+  });
+  if (!wider.length && !tighter.length) return "和基準相同。";
+  const detail = "（" + [...wider, ...tighter].join("；") + "）";
+  if (!tighter.length) return "放寬：同一資料庫、同一欄位下，結果應相同或變多。" + detail;
+  if (!wider.length) return "縮小：同一資料庫、同一欄位下，結果應相同或變少。" + detail;
+  return "有增也有減：無法預測結果變多或變少，建議一次只改一個方向。" + detail;
+}
+const toQuery = (groups) => Object.keys(groups).sort().map((id) => "(" + groups[id].map(quote).join(" OR ") + ")").join("\nAND\n");
+
+function helpPrompt(h, data, rows) {
+  const v = (x) => (str(x).trim() || "（未填寫）");
+  const log = rows.filter((r) => r.some(Boolean)).map((r) => "- " + r.map((x, i) => LOG_COLS[i] + "：" + (x || "－")).join("｜"));
+  return ["你是熟悉學術文獻檢索的圖書館員。我正在建置檢索策略，結果不如預期，請協助我釐清需求並改進檢索式。",
+    "", "【我的情況】", "研究需求（想找什麼、用途）：" + v(h.need), "參考文章題名：" + v(h.title), "使用的資料庫：" + v(h.db), "檢索欄位與限制（年份、文獻類型等）：" + v(h.field),
+    "命中筆數：" + v(h.count), "遇到的問題：" + v(h.problem), "已經試過的調整：" + v(h.tried), "", "目前的檢索式：", "```", v(h.query), "```",
+    ...(log.length ? ["", "檢索紀錄：", ...log] : []),
+    "", "參考的概念分組：", ...data.concepts.map((c) => "- " + c.id + " " + c.name + "（" + c.en + "）"),
+    "", "【請這樣協助我】",
+    "1. 先用兩三句話指出目前檢索式的邏輯：哪些詞群用 AND 相連、哪一組最可能是瓶頸或雜訊來源，理由是什麼。",
+    "2. 接著不要直接給最終答案。一次只問我一個問題，總共 3 到 5 題，幫我釐清：研究問題的重點、哪些概念非有不可、哪些只是加分條件、時間與學科範圍、想要「找全」還是「找準」、有沒有已知的相關文章。每題附上幾個可選答案和一個「不確定」。",
+    "3. 問完後，整理我的需求讓我確認，再提出 3 個版本的檢索式（較廣、建議、較窄），逐一說明和目前版本的差別。",
+    "4. 檢索式要符合我使用的資料庫語法（引號、萬用字元 *、AND、OR、鄰近運算子）。不確定的語法請直接說明，並請我查該資料庫的說明頁。",
+    "5. 邏輯要正確：放寬是增加 OR 同義詞或拿掉一整組 AND 條件；把一組詞換成較少的詞是縮小，不可稱為放寬。",
+    "6. 你不能實際查詢我的資料庫時，不要編造命中筆數，也不要編造文獻。請我到資料庫實測後，回報筆數與前 10 筆的相關情形，再依結果繼續調整。",
+    "7. 最後幫我整理一份簡短紀錄：每一版改了什麼、為什麼改、結果如何。",
+    "請使用臺灣繁體中文，先從步驟 1 和第一個問題開始。"].join("\n");
+}
+
+function Help({ data, s, set, query, groups }) {
+  const [msg, setMsg] = useState("");
+  const [copiedId, setCopiedId] = useState("");
+  const h = { title: data.paper.title, query, ...s.help };
+  const put = (k) => (e) => { set({ help: { ...s.help, [k]: e.target.value } }); setMsg(""); };
+  const prompt = helpPrompt(h, data, s.rows);
+  const ids = Object.keys(groups).sort();
+  const tests = ids.length < 2 ? [] : [
+    ...(ids.length > 2 ? ids.map((id) => { const g = { ...groups }; delete g[id]; return ["拿掉 " + id, g]; }) : []),
+    ...ids.map((id) => ["只查 " + id, { [id]: groups[id] }])
+  ];
+  const name = (id) => (data.concepts.find((c) => c.id === id) || {}).name;
+  const input = (k, label, ph, rows) => (
+    <div className="field"><label htmlFor={"h-" + k}>{label}</label>
+      {rows ? <textarea id={"h-" + k} rows={rows} placeholder={ph} value={h[k] || ""} onChange={put(k)} />
+        : <input id={"h-" + k} type="text" placeholder={ph} value={h[k] || ""} onChange={put(k)} />}</div>);
+  return (
+    <section id="help"><h2>06｜結果太少或太多？先找原因</h2>
+      <div className="callout"><strong>先分清楚放寬和縮小</strong>
+        <div className="scroll" style={{marginTop:8}}><table style={{background:"var(--paper)"}}><thead><tr><th>動作</th><th>結果</th></tr></thead><tbody>
+          <tr><td>同一詞群<strong>增加</strong> OR 詞</td><td>放寬（變多或相同）</td></tr>
+          <tr><td>同一詞群<strong>減少</strong> OR 詞，例如整組換成一兩個詞</td><td>縮小（變少或相同）</td></tr>
+          <tr><td><strong>拿掉</strong>一整個 AND 詞群</td><td>放寬</td></tr>
+          <tr><td><strong>加入</strong>一個 AND 詞群</td><td>縮小</td></tr>
+        </tbody></table></div>
+      </div>
+      <h3 className="sub">結果太少：依序一次改一項</h3>
+      <ol className="steps">
+        <li>確認查的資料庫與欄位。題名限定比「題名＋摘要＋關鍵詞」窄得多；也檢查年份、語言、文獻類型限制。</li>
+        <li>拿掉一整個 AND 詞群。先拿掉可選條件，再拿掉「研究方法」類詞群：作者常不在題名摘要寫方法名稱。</li>
+        <li>保留原有詞，再增加 OR 同義詞或上位詞。</li>
+        <li>拆開過長的詞組。<code>"social media activis*"</code> 要求字詞相連；Scopus 可改用鄰近運算子 <code>hashtag* W/3 activis*</code>，Web of Science 用 <code>NEAR/3</code>。</li>
+        <li>仍然很少：用一篇相關文章追參考文獻與被引用文獻，借用它們的關鍵詞。</li>
+      </ol>
+      <h3 className="sub">結果太多或不相關：依序一次改一項</h3>
+      <ol className="steps">
+        <li>先看前 10 筆，找出是哪個詞帶來雜訊。</li>
+        <li>移除或改寫該詞，例如把截詞寫完整，或用引號固定詞組。</li>
+        <li>加入一個 AND 詞群，或限定欄位、年份、學科。</li>
+      </ol>
+      <h3 className="sub">找瓶頸：分開試查目前的詞群</h3>
+      <p className="hint">逐一複製到資料庫查，記下筆數。拿掉哪一組後筆數增加最多，那一組就是主要限制；單查就很少的詞群，需要補詞。</p>
+      {tests.length === 0 ? <p className="hint">目前啟用的詞群少於兩組。</p> : <div className="row">{tests.map(([label, g]) => (
+        <button type="button" className="btn" key={label} title={Object.keys(g).map(name).join(" AND ")} onClick={async () => setCopiedId(label + "：" + await copyText(toQuery(g)))}>複製「{label}」</button>))}</div>}
+      <span className="hint" aria-live="polite">{copiedId}</span>
+
+      <h3 className="sub">還是卡住？請 AI 用提問陪你調整</h3>
+      <div className="callout danger"><strong>未公開的研究內容不要貼到外部 AI。</strong></div>
+      {input("need", "檢索需求：你想找什麼、要拿來做什麼？", "例如：想找主題標籤行動中訊息如何擴散的實證研究，用於文獻回顧", 3)}
+      {input("title", "題目或參考文章題名", "")}
+      <div className="field"><label htmlFor="h-query">目前的檢索式（預設帶入上方結果，可改成你實際貼到資料庫的版本）</label>
+        <textarea id="h-query" rows="6" value={h.query} onChange={put("query")} />
+        {s.help.query !== undefined && <button type="button" className="btn" onClick={() => { const next = { ...s.help }; delete next.query; set({ help: next }); }}>改回帶入目前檢索式</button>}</div>
+      <div className="grid">{input("db", "資料庫", "例如：Scopus")}{input("field", "檢索欄位與限制", "例如：TITLE-ABS-KEY，不限年份")}{input("count", "命中筆數", "例如：5")}</div>
+      <div className="field"><label htmlFor="h-problem">遇到的問題</label>
+        <select id="h-problem" value={h.problem || ""} onChange={put("problem")}><option value="">請選擇</option><option>結果太少</option><option>完全沒有結果</option><option>結果太多</option><option>結果不相關</option><option>不確定檢索式是否合理</option></select></div>
+      {input("tried", "已經試過的調整與結果", "例如：A、C 換成較少的詞，結果變成 0 筆", 2)}
+      <div className="row"><button type="button" className="btn on" disabled={!str(h.need).trim() || !str(h.query).trim()} onClick={async () => setMsg(await copyText(prompt))}>複製求助提示詞</button>
+        <span className="hint" aria-live="polite">{msg || "請至少填寫檢索需求。貼到 AI 對話後，逐題回答它的提問。"}</span></div>
+      <details><summary>查看求助提示詞全文</summary><textarea readOnly rows="12" value={prompt} aria-label="求助提示詞全文" /></details>
+      <ul className="hint steps">
+        <li>AI 建議的檢索式有可能不是最新版的檢索表達式要回到資料庫實測，若出現錯誤可回到 AI 對話進行偵錯修正；AI 沒有查過你的資料庫時，給的筆數與文獻不可採信。</li>
+        <li>若 AI 建議的檢索式出現 TITLE-ABS-KEY( ...... ) 這類已指定檢索欄位的樣式，請注意不同資料庫的主題欄位名稱可能不相同（例如 Scopus 用 TITLE-ABS-KEY( )，Web of Science 用 TS=( )），請先確認並改成該資料庫的寫法再填寫。使用 Scopus 時，請開啟 Advanced document search 貼上檢索式執行搜尋；使用 Web of Science 時，請切換到 QUERY BUILDER 貼上檢索式執行搜尋。</li>
+      </ul>
+    </section>
+  );
+}
+
+/* ---------- 課堂實作 ---------- */
+function Practice({ data, s, set }) {
+  const { lang, stem, pick, rows, answers } = s;
+  const [copied, setCopied] = useState("");
+  const { query, empty, count, map } = buildQuery(data, pick, lang, stem);
+  const start = data.strategies.find((x) => x.recommended) || data.strategies[0];
+  const update = (next) => { set({ pick: next }); setCopied(""); };
+  const toggleTerm = (id, i) => { const l = pick.chosen[id]; update({ id:"", enabled: pick.enabled, chosen: { ...pick.chosen, [id]: l.includes(i) ? l.filter((x) => x !== i) : [...l, i] } }); };
+  const stamp = data.meta.date.replace(/-/g, "");
+  const exportCsv = () => download("檢索紀錄_" + stamp + ".csv", [LOG_COLS, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n"), "text/csv");
+  const exportPlan = () => {
+    const cur = data.strategies.find((x) => x.id === pick.id);
+    const out = ["# 我的檢索策略", "", "日期：" + data.meta.date, "文章：" + data.paper.title, data.paper.url, "",
+      "檢索語言：" + LANGS.find((l) => l[0] === lang)[1], ...(lang === "tw" ? [] : ["英文詞形：" + (stem ? "萬用字元 *" : "完整詞形")]), "檢索策略：" + (cur ? cur.label : "自訂"), "", "## 使用的概念與詞彙",
+      ...data.concepts.filter((c) => pick.enabled[c.id]).map((c) => "- " + c.id + " " + c.name + "：" + pick.chosen[c.id].map((i) => variants(c.terms[i], lang, stem).join(" / ")).join("、")),
+      "", "## 檢索式", "```", query, "```", "", "## 情境練習",
+      ...data.scenarios.flatMap((x, i) => ["### " + x.title, answers[i] || "（未填寫）", ""]),
+      "## 檢索紀錄", ...rows.filter((r) => r.some(Boolean)).map((r) => "- " + r.map((v, i) => LOG_COLS[i] + "：" + v).join("｜"))];
+    download("我的檢索策略_" + stamp + ".md", out.join("\r\n"), "text/markdown");
+  };
+  return (
+    <div>
+      <div className="callout"><strong>課堂 10 分鐘任務</strong>
+        <ol className="steps">
+          <li>（2 分鐘）從「{start.label}」開始，切換語言與英文詞形、增減詞彙，看檢索式怎麼變。</li>
+          <li>（4 分鐘）複製檢索式，到一個資料庫實際查詢，記下筆數與前幾筆是否相關。</li>
+          <li>（3 分鐘）改一個條件再查一次，寫下你為什麼這樣改。</li>
+          <li>（1 分鐘）匯出紀錄帶走。</li>
+        </ol>
+      </div>
+      <section><h2>04｜建立自己的檢索式</h2>
+        <div className="row"><label style={{fontSize:14,fontWeight:600}}>檢索語言{" "}
+          <select value={lang} onChange={(e) => { set({ lang: e.target.value }); setCopied(""); }}>{LANGS.map((l) => <option key={l[0]} value={l[0]}>{l[1]}</option>)}</select></label>
+          <label style={{fontSize:14,fontWeight:600}}>英文詞形{" "}
+            <select value={stem ? "wild" : "full"} disabled={lang === "tw"} onChange={(e) => { set({ stem: e.target.value === "wild" }); setCopied(""); }}>
+              <option value="wild">萬用字元 *（單複數、字根變化）</option><option value="full">完整詞形</option></select></label>
+          <button type="button" className="btn" onClick={() => { set({ lang: "tw", stem: true, base: null }); update(makePick(data, start)); }}>重設</button>
+        </div>
+        <div className="row">{data.strategies.map((x) => <button type="button" key={x.id} className={"btn" + (pick.id === x.id ? " on" : "")} aria-pressed={pick.id === x.id} onClick={() => update(makePick(data, x))}>{x.label} {x.concepts.join("+")}</button>)}</div>
+        <div className="grid wide">{data.concepts.map((c) => (
+          <div className="card" key={c.id} style={{"--accent":c.color,opacity:pick.enabled[c.id] ? 1 : .6}}>
+            <div className="row" style={{justifyContent:"space-between",marginBottom:8}}><h3>{c.id}｜{c.name}</h3>
+              <label style={{fontSize:13}}><input type="checkbox" checked={pick.enabled[c.id]} onChange={() => update({ id:"", chosen: pick.chosen, enabled: { ...pick.enabled, [c.id]: !pick.enabled[c.id] } })} /> 啟用詞群</label></div>
+            <div className="chips">{c.terms.map((t, i) => { const on = pick.chosen[c.id].includes(i); return (
+              <label key={i} className={"chip" + (on ? " on" : "")}><input type="checkbox" checked={on} disabled={!pick.enabled[c.id]} onChange={() => toggleTerm(c.id, i)} />{variants(t, lang, stem).join(" / ") || "（無此語言詞彙）"}<Flag t={t} /></label>); })}
+            </div>
+          </div>))}
+        </div>
+        <div className="query">
+          <div className="row" style={{justifyContent:"space-between",marginBottom:0}}><strong style={{fontSize:14}}>即時檢索式</strong>
+            <button type="button" className="btn" disabled={!query} onClick={async () => setCopied(await copyText(query))}>複製檢索式</button></div>
+          <pre aria-live="polite">{query || "（請啟用詞群，並在每個啟用的詞群中選擇至少一個詞）"}</pre>
+          <span className="hint" aria-live="polite">{copied || (empty.length ? "尚未選到詞彙的詞群：" + empty.join("、") : count + " 個詞群")}</span>
+          <div className="row" style={{margin:"10px 0 0"}}>
+            <button type="button" className="btn" disabled={!query} onClick={() => set({ base: map })}>{s.base ? "更新比較基準" : "設為比較基準"}</button>
+            <button type="button" className="btn" onClick={() => document.getElementById("help").scrollIntoView()}>結果太少或太多？</button>
+          </div>
+          <p className="hint" aria-live="polite" style={{margin:"8px 0 0"}}>{s.base ? "和基準相比：" + compareGroups(s.base, map) : "查詢前按「設為比較基準」，之後每次修改會顯示是放寬還是縮小。"}</p>
+        </div>
+        <p className="hint">本頁只產生檢索式，不會連線查詢資料庫。各平台對括號、引號與萬用字元 * 的支援不同，也有查詢長度限制。</p>
+        <details><summary>引號與萬用字元 * 怎麼用？</summary><div style={{marginTop:10}}><SyntaxGuide /></div></details>
+      </section>
+      <section><h2>05｜選擇資料庫，實際檢索與修正</h2>
+        <div className="grid">{data.databases.map((d) => <div className="card" key={d.id}><span className="tag">{DB[d.id][0]}</span><h3><Ext href={DB[d.id][2]}>{DB[d.id][1]}</Ext></h3><p>{str(d.tip)}</p></div>)}</div>
+        <p className="hint">部分資料庫須透過訂閱機構使用。</p>
+        <h3 className="sub">檢索紀錄表</h3>
+        <p className="hint">紀錄不會上傳，只留在目前開啟的頁面，重新整理或關閉就會清空。離開前請匯出。</p>
+        <div className="scroll"><table style={{minWidth:620}}><thead><tr>{LOG_COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+          <tbody>{rows.map((row, r) => <tr key={r}>{row.map((v, c) => <td key={c}><input type="text" aria-label={"第 " + (r + 1) + " 筆" + LOG_COLS[c]} value={v} onChange={(e) => set({ rows: rows.map((x, j) => (j === r ? x.map((y, k) => (k === c ? e.target.value : y)) : x)) })} /></td>)}</tr>)}</tbody></table></div>
+        {data.scenarios.length > 0 && <h3 className="sub">情境練習</h3>}
+        {data.scenarios.map((x, i) => (
+          <div className="field" key={i}><label htmlFor={"sc" + i}>{x.title}</label><div className="hint">{x.ask}</div>
+            <textarea id={"sc" + i} rows="2" value={answers[i] || ""} onChange={(e) => { const a = [...answers]; a[i] = e.target.value; set({ answers: a }); }} />
+            <details><summary>顯示建議（可嘗試的方向，不是唯一答案）</summary><p>{x.tip}</p><p className="hint">注意：「放寬」是增加 OR 詞或拿掉一組 AND 條件。若建議是把一組詞換成較少的詞，結果只會相同或更少。詳見下方 06。</p></details></div>))}
+        <div className="row" style={{marginTop:18}}>
+          <button type="button" className="btn" onClick={() => set({ rows: [...rows, ["","","",""]] })}>＋ 新增紀錄</button>
+          <button type="button" className="btn" onClick={exportCsv}>匯出 CSV</button>
+          <button type="button" className="btn on" onClick={exportPlan}>匯出我的檢索策略</button>
+        </div>
+      </section>
+      <Help data={data} s={s} set={set} query={query} groups={map} />
+      {data.vocabularies.length > 0 && <section><h2>詞彙工具</h2><ul>{data.vocabularies.map((v) => <li key={v}><Ext href={VOCAB[v][1]}>{VOCAB[v][0]}</Ext></li>)}</ul></section>}
+    </div>
+  );
+}
+
+/* ---------- 換成我的題目 ---------- */
+function Custom({ onLoad }) {
+  const [f, setF] = useState({ TITLE:"", URL:"", ABSTRACT:"", KEYWORDS:"" });
+  const [json, setJson] = useState("");
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const tpl = document.getElementById("prompt-template").textContent;
+  const prompt = tpl.replace(/\{\{(TITLE|URL|ABSTRACT|KEYWORDS)\}\}/g, (m, k) => f[k].trim() || "（未提供）");
+  const field = (k, label, ph, rows) => (
+    <div className="field"><label htmlFor={k}>{label}</label>
+      {rows ? <textarea id={k} rows={rows} placeholder={ph} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+        : <input id={k} type="text" placeholder={ph} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</div>);
+  const load = () => { try { setError(""); onLoad(parseJson(json)); } catch (e) { setError(e.message); } };
+  return (
+    <div>
+      <section><h2>步驟 1｜輸入你的文章，產生提示詞</h2>
+        <div className="callout danger"><strong>提醒：未公開的研究內容不要貼到外部 AI。</strong>包括尚未發表的題目、摘要、研究構想與數據。請改用已公開出版的文章練習。</div>
+        {field("TITLE", "文章題名（必填）", "貼上題名")}
+        {field("URL", "書目網址（必填）", "https://…")}
+        <details style={{marginBottom:12}}><summary>AI 讀不到網址時：補貼摘要與作者關鍵詞</summary><div style={{marginTop:10}}>
+          {field("ABSTRACT", "摘要", "貼上公開的摘要", 5)}{field("KEYWORDS", "作者關鍵詞", "以分號分隔")}</div></details>
+        <div className="row"><button type="button" className="btn on" disabled={!f.TITLE.trim() || !f.URL.trim()} onClick={async () => setMsg(await copyText(prompt))}>複製提示詞</button><span className="hint" aria-live="polite">{msg}</span></div>
+        <details><summary>查看提示詞全文</summary><textarea readOnly rows="10" value={prompt} aria-label="提示詞全文" /></details>
+      </section>
+      <section><h2>步驟 2｜貼到你的 AI</h2>
+        <p>貼到 Claude、ChatGPT 或 Gemini。能開啟網頁的 AI 只需要網址；如果它回覆讀不到，請回步驟 1 補貼摘要與關鍵詞。</p></section>
+      <section><h2>步驟 3｜把 AI 回覆的 JSON 貼回來</h2>
+        <textarea rows="8" aria-label="AI 回覆的 JSON" placeholder="貼上整個程式碼區塊" value={json} onChange={(e) => setJson(e.target.value)} />
+        {error && <div className="callout danger" role="alert">{error}</div>}
+        <div className="row" style={{marginTop:10}}><button type="button" className="btn on" disabled={!json.trim()} onClick={load}>產生我的互動頁</button></div>
+        <div className="callout muted">這份分析<strong>未經任何人審查</strong>。詞彙、譯名與書目是否正確，請用索引典、資料庫紀錄與原文自行判斷。資料只留在目前頁面，重新整理就會消失。</div>
+      </section>
+    </div>
+  );
+}
+
+/* ---------- 講師工具（網址結尾加 #teacher 才出現） ---------- */
+function randomId(n) {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => chars[x % chars.length]).join("");
+}
+const newRepoName = (date) => date.replace(/-/g, "") + "-" + randomId(6);
+const plusDays = (d, n) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+function reminderIcs(repo, expires) {
+  const day = expires.replace(/-/g, ""), stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, "");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//search-strategy-workshop//ZH", "BEGIN:VEVENT",
+    "UID:takedown-" + repo + "@search-strategy-workshop", "DTSTAMP:" + stamp, "DTSTART:" + day + "T010000Z", "DTEND:" + day + "T013000Z",
+    "SUMMARY:【下架】刪除 GitHub repo " + repo, "DESCRIPTION:先確認本機備課資料已封存，再到 repo 的 Settings > Danger Zone > Delete this repository。",
+    "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:下架提醒", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+}
+function auditText(data, repo, folder) {
+  const name = folder ? repo + "/" + folder : repo;
+  const takedown = folder
+    ? ["- [ ] 本場位於 repo " + repo + " 的子資料夾 " + folder + "/", "- [ ] 本機封存同日每一場的網頁、資料檔、審稿清單",
+       "- [ ] 以最晚結束的場次為準，3 天內進入該 repo → Settings → 最下方 Danger Zone → Delete this repository",
+       "      刪 repo 會讓同日所有場次一起下架。只刪某一場的子資料夾再 commit，歷史紀錄仍看得到。"]
+    : ["- [ ] 本機封存本場次資料夾（index.html、data.json、本清單）",
+       "- [ ] GitHub：進入本場次專用 repo → Settings → 最下方 Danger Zone → Delete this repository",
+       "      只刪檔案再 commit 不夠，歷史紀錄仍看得到舊內容。"];
+  const flagged = data.concepts.flatMap((c) => c.terms.filter((t) => t.verify).map((t) => "- [ ] " + c.id + " " + c.name + "｜" + [t.tw.join("、"), t.en.join(", "), t.wild.join(", ")].join(" ／ ") + "\n      理由：" + t.verify));
+  return ["# 審稿清單｜" + name, "", "文章：" + data.paper.title, data.paper.url, "場次日期：" + data.meta.date + "　預定下架：" + data.meta.expires + " 以前", "",
+    "## 待查證的詞彙與譯名（" + flagged.length + " 項）", ...(flagged.length ? flagged : ["（AI 未標記任何項目，仍請抽查）"]), "",
+    "## 上架前固定檢查", "- [ ] 書目資料與原始紀錄一致", "- [ ] 改寫摘要沒有誤述研究內容", "- [ ] 中文參考譯名合理", "- [ ] 萬用字元寫法沒有截得太短、帶入無關詞",
+    "- [ ] 四種策略各複製一次，至少到一個資料庫試跑（含引號與萬用字元語法）", "- [ ] 資料庫連結可開啟，且本校有訂閱", "- [ ] 查證完的詞，把資料裡的 verify 清空後重新產生頁面", "",
+    "## 課後下架（3 天內）", ...takedown,
+    "- [ ] 若有人 fork 過，刪除原 repo 不會刪掉他人的 fork",
+    "- [ ] 刪除的 repo 在一段期間內（GitHub 說明為 90 天）帳號擁有者仍可復原；需要徹底清除請洽 GitHub Support",
+    "- [ ] 數分鐘後開啟原網址，確認顯示 404"].join("\n");
+}
+function Teacher({ onLoad, data }) {
+  const [date, setDate] = useState((data && data.meta.date) || new Date().toLocaleDateString("sv-SE"));
+  const [done, setDone] = useState(null);
+  const [slot, setSlot] = useState("");
+  const [repoInput, setRepoInput] = useState("");
+  const [json, setJson] = useState("");
+  const [error, setError] = useState("");
+  const withMeta = (raw) => ({ ...raw, meta: { date, expires: plusDays(date, 3), source: "teacher" } });
+  const build = () => {
+    try {
+      setError("");
+      const raw = withMeta(json.trim() ? parseJson(json) : JSON.parse(document.getElementById("workshop-data").textContent));
+      if (!raw.paper) throw new Error("請先貼上 AI 產出的 JSON。");
+      const clean = normalize(raw), s = slot.trim(), given = repoInput.trim();
+      if (s && !/^[a-z0-9]{1,10}$/.test(s)) throw new Error("時段代號只能用小寫英文與數字，最多 10 個字。");
+      if (given && !s) throw new Error("沿用 repo 名稱時，請填時段代號。");
+      if (given && !(/^\d{8}-[a-z0-9]{6}$/.test(given) && given.startsWith(date.replace(/-/g, "") + "-"))) throw new Error("repo 名稱格式不符，或日期和場次日期不同。只有同一天的場次可以共用 repo。");
+      const repo = given || newRepoName(date), folder = s ? s + "-" + randomId(4) : "";
+      const n = folder ? repo + "_" + folder : repo;
+      const doc = PRISTINE.replace(/(<script type="application\/json" id="workshop-data">)[\s\S]*?(<\/script>)/, (m, a, b) => a + JSON.stringify(raw).replace(/</g, "\\u003c") + b);
+      download("index.html", "<!DOCTYPE html>\n" + doc.replace(/^﻿/, ""), "text/html");
+      setTimeout(() => download(n + "_data.json", JSON.stringify(raw, null, 1), "application/json"), 300);
+      setTimeout(() => download(n + "_審稿清單.md", auditText(clean, repo, folder), "text/markdown"), 600);
+      setTimeout(() => download(repo + "_下架提醒.ics", reminderIcs(repo, raw.meta.expires), "text/calendar", true), 900);
+      setDone({ repo, folder }); if (folder) setRepoInput(repo); setJson(""); onLoad(raw);
+    } catch (e) { setError(e.message); }
+  };
+  return (
+    <section className="noprint"><h2>講師工具：產生場次網頁</h2>
+      <p className="hint">先到「換成我的題目」複製提示詞並取得 JSON，再貼到這裡。若本頁已有資料，留白即可用現有資料重新產生。</p>
+      <div className="row"><label>場次日期 <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label></div>
+      <div className="row"><label>時段代號（同日多場才填）<input type="text" style={{width:120,marginLeft:6}} placeholder="am、pm" value={slot} onChange={(e) => setSlot(e.target.value)} /></label>
+        <label>沿用 repo 名稱（第二場起填）<input type="text" style={{width:200,marginLeft:6}} placeholder="日期-亂數" value={repoInput} onChange={(e) => setRepoInput(e.target.value)} /></label></div>
+      <textarea rows="5" aria-label="場次 JSON" placeholder="貼上 AI 產出的 JSON" value={json} onChange={(e) => setJson(e.target.value)} />
+      {error && <div className="callout danger" role="alert">{error}</div>}
+      <div className="row" style={{marginTop:10}}><button type="button" className="btn on" disabled={!date} onClick={build}>下載場次網頁、資料檔、審稿清單、下架提醒</button></div>
+      {done && <div className="callout">GitHub repo 名稱：<strong>{done.repo}</strong>
+        {done.folder && <React.Fragment><br />子資料夾：<strong>{done.folder}</strong>。請把剛下載的 index.html 放進這個子資料夾再上傳。下一場請換時段代號，並貼上下一場的 JSON。</React.Fragment>}
+        <br />請打開下載的「下架提醒.ics」加入行事曆。課後 3 天內下架，並刪除整個 repo，步驟見審稿清單。</div>}
+    </section>
+  );
+}
+
+/* ---------- 主程式 ---------- */
+const freshState = (data) => ({ lang: "tw", stem: true, pick: makePick(data, data.strategies.find((x) => x.recommended) || data.strategies[0]), rows: [["","","",""],["","","",""]], answers: [], help: {}, base: null });
+
+function App({ initial, initialError }) {
+  const [data, setData] = useState(initial);
+  const [state, setState] = useState(initial ? freshState(initial) : null);
+  const [view, setView] = useState(initial ? "preview" : "custom");
+  const [version, setVersion] = useState(0);
+  const teacher = location.hash === "#teacher";
+  const date = (data && data.meta.date) || (initial && initial.meta.date) || new Date().toLocaleDateString("sv-SE");
+  const apply = (d) => { setData(d); setState(freshState(d)); setVersion((v) => v + 1); };
+  const loadStudent = (raw) => { apply(normalize({ ...raw, meta: { date, source: "student" } })); setView("preview"); window.scrollTo(0, 0); };
+  const tabs = [...(data ? [["preview","課前預習"],["practice","課堂實作"]] : []), ["custom","換成我的題目"]];
+  return (
+    <React.Fragment>
+      <header className="top"><div className="top-in">
+        <div><div className="date">{date}</div><div className="brand">檢索策略實作</div></div>
+        <nav className="row" style={{margin:0}}>{tabs.map((t) => <button type="button" key={t[0]} className={"btn" + (view === t[0] ? " on" : "")} aria-pressed={view === t[0]} onClick={() => { setView(t[0]); window.scrollTo(0, 0); }}>{t[1]}</button>)}</nav>
+      </div></header>
+      <main>
+        {initialError && <div className="callout danger" role="alert">頁面內建資料無法載入：{initialError}</div>}
+        {teacher && <Teacher data={data} onLoad={(raw) => { apply(normalize(raw)); }} />}
+        <h1>從研究題目到可執行的檢索策略</h1>
+        {data && <div className="callout"><strong>{data.paper.title}</strong>{data.paper.titleZh && <span className="en">參考譯名：{data.paper.titleZh}</span>}</div>}
+        {data && data.meta.source === "student" && <div className="callout danger">目前顯示的是自行產生的內容，<strong>未經審查</strong>，請自行查證。{initial && <button type="button" className="btn" style={{marginLeft:10}} onClick={() => { apply(initial); setView("preview"); }}>回到課堂案例</button>}</div>}
+        {data && view === "preview" && <Preview key={version} data={data} />}
+        {data && view === "practice" && <Practice key={version} data={data} s={state} set={(patch) => setState((p) => ({ ...p, ...patch }))} />}
+        <div hidden={view !== "custom"}><Custom onLoad={loadStudent} /></div>
+        {data && view !== "custom" && <section><h2>案例來源</h2>
+          <p style={{overflowWrap:"anywhere"}}>{data.paper.citation}</p>
+          {data.paper.url && <p><Ext href={data.paper.url}>書目紀錄</Ext></p>}
+          <p className="hint">詞彙關係與檢索範圍為教學示意，未逐庫測試實際命中筆數。標示「待查證」的詞彙請先確認再使用。</p></section>}
+      </main>
+      <footer>{date}</footer>
+    </React.Fragment>
+  );
+}
+
+function boot() {
+  const root = ReactDOM.createRoot(document.getElementById("root"));
+  let data = null, error = "";
+  try { const raw = JSON.parse(document.getElementById("workshop-data").textContent); if (raw) data = normalize(raw); }
+  catch (e) { error = e.message; }
+  /* 到期提示只在線上版生效；本機封存檔仍可開啟。這不能取代實際下架。 */
+  if (data && data.meta.expires && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+      && new Date().toLocaleDateString("sv-SE") > data.meta.expires) {
+    root.render(<main><h1>本場次已結束</h1><p>謝謝參與。這個實作頁面已不再開放。</p></main>); return;
+  }
+  root.render(<App initial={data} initialError={error} />);
+}
+boot();
+</script>
+
+<script>
+/* 保存尚未渲染的原始頁面，供講師工具產生新的場次網頁 */
+var PRISTINE = document.documentElement.outerHTML;
+</script>
+</body>
+</html>
